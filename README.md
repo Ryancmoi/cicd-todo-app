@@ -22,24 +22,28 @@
 
 ### Création de compte
 
-<!-- À compléter -->
+    - si le mdp est par exemple 12345 il est refusé (erreur : Le mot de passe doit faire au moins 5 caractères). Il faut minimum 8caractères
+    - pas de confirmation au moment de création
+    - le format d'email n'est pas bon (123@123 fonctionne)
 
 ### Login
 
-<!-- À compléter -->
+    - lien mot de passe oublier non fonctionel
 
 ### Gestion des todos
 
-<!-- À compléter -->
+    - Tout fonctionne (C'est pas très beau et il manque des features)
 
 ### Modification du profil
 
-<!-- À compléter -->
+    - Pas de feedback au moment de cliquer sur modifier
+    - Mauvais Champs sur le formulaire profil (Exemple : NPA)
 
 ### Logout
 
-<!-- À compléter -->
+    - Pas de redirection pour se login
+    - Disparition de la pdp
 
 ### Mode clair / sombre
 
-<!-- À compléter -->
+    Fonctionne bien !
