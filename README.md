@@ -43,5 +43,3 @@
 ### Mode clair / sombre
 
 <!-- À compléter -->
-
-![alt text](image.png)
