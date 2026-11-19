@@ -47,3 +47,17 @@
 ### Mode clair / sombre
 
     Fonctionne bien !
+
+## Récapitulatif des bugs
+
+| N°  | Fonctionnalité         | Bug identifié                                                                    | Sévérité | Priorité |
+| --- | ---------------------- | -------------------------------------------------------------------------------- | -------- | -------- |
+| 1   | Création de compte     | Message d'erreur incohérent : indique 5 caractères minimum alors qu'il en faut 8 | Mineure  | Moyenne  |
+| 2   | Création de compte     | Pas de confirmation lors de la création du compte                                | Mineure  | Moyenne  |
+| 3   | Création de compte     | Validation du format d'email incorrecte (`123@123` accepté)                      | Majeure  | Haute    |
+| 4   | Login                  | Lien Mot de passe oublié non fonctionnel                                         | Majeure  | Haute    |
+| 5   | Modification du profil | Pas de feedback au clic sur Modifier                                             | Mineure  | Moyenne  |
+| 6   | Modification du profil | Aucun validator dans les champs du profil                                        | Mineure  | Basse    |
+| 7   | Logout                 | Pas de redirection vers la page de login                                         | Majeure  | Haute    |
+| 8   | Logout                 | Disparition de la photo de profil                                                | Mineure  | Basse    |
+| 9   | Général                | Fautes d'orthographe                                                             | Mineure  | Basse    |
