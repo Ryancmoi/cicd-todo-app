@@ -35,6 +35,6 @@ describe('Création de compte', () => {
     const res = await request(app).post('/api/user/add').send(newUser); //inscription 2
 
     expect(res.status).toBe(400);
-    expect(res.body).toBe('Un compte avec cet email exist déjà!');
+    expect(res.body).toBe('Un compte avec cet email existe déjà');
   });
 });
