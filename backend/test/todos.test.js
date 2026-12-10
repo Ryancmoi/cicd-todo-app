@@ -21,7 +21,7 @@ const createLoggedInAgent = async (email) => {
 describe('Todos', () => {
   let agent;
 
-  //vide la BDD avant chaque test
+  //reconnecte un user avant chaque test
   beforeEach(async () => {
     agent = await createLoggedInAgent('alice@test.com');
   });
@@ -38,8 +38,8 @@ describe('Todos', () => {
   });
 
   it('refuse un todo sans texte', async () => {
-
-    //const consoleError = jest.spyOn(console, 'error').
+    //masque le console.error attendu de la route
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await agent.post('/api/todo/add').send({});
     consoleError.mockRestore();
@@ -49,4 +49,41 @@ describe('Todos', () => {
     expect(await TodoModel.countDocuments()).toBe(0);
   });
 
+  it("liste uniquement les todos de l'utilisateur connecté", async () => {
+    const bob = await createLoggedInAgent('bob@test.com');
+    await agent.post('/api/todo/add').send({ text: "Todo d'Alice" }).expect(200);
+    await bob.post('/api/todo/add').send({ text: 'Todo de Bob' }).expect(200);
+
+    const res = await agent.get('/api/todo');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].text).toBe("Todo d'Alice");
   });
+
+  it('modifie un todo', async () => {
+    await agent.post('/api/todo/add').send({ text: 'Acheter du pain' }).expect(200);
+    const todo = await TodoModel.findOne();
+    //masque le console.log de la route
+    const consoleLog = jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    const res = await agent.patch(`/api/todo/${todo._id}`).send({ completed: true });
+    consoleLog.mockRestore();
+
+    expect(res.status).toBe(200);
+    const updated = await TodoModel.findById(todo._id);
+    expect(updated.completed).toBe(true);
+    expect(updated.text).toBe('Acheter du pain');
+  });
+
+  it('supprime un todo', async () => {
+    await agent.post('/api/todo/add').send({ text: 'Acheter du pain' }).expect(200);
+    const todo = await TodoModel.findOne();
+
+    //la route de suppression utilise POST
+    const res = await agent.post(`/api/todo/${todo._id}`);
+
+    expect(res.status).toBe(200);
+    expect(await TodoModel.countDocuments()).toBe(0);
+  });
+});
