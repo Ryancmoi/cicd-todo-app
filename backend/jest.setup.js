@@ -1,12 +1,12 @@
-const { MongoMemoryServer } = require('mongodb-memory-server');
-const mongoose = require('mongoose');
+const { MongoMemoryServer } = require("mongodb-memory-server");
+const mongoose = require("mongoose");
 
 let mongo;
 
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   const uri = mongo.getUri();
-  await mongoose.connect(uri);
+  await mongoose.connect(uri, { runtimeAdapters: { os: require("os") } });
 });
 
 beforeEach(async () => {
