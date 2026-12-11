@@ -15,9 +15,12 @@ const errorMsg = ref('');
 
 // form validation rules
 const schema = Yup.object().shape({
-  email: Yup.string().email('Format email incorrect').required('Vous devez renseigner ce champ'),
+  email: Yup.string()
+  .email('Format email incorrect')
+  .matches(/@.+\..+$/, 'Format email incorrect')
+  .required('Vous devez renseigner ce champ'),
   password: Yup.string()
-    .min(8, 'Le mot de passe doit faire au moins 5 caractères')
+    .min(8, 'Le mot de passe doit faire au moins 8 caractères')
     .required('Vous devez renseigner ce champ'),
   confirmation: Yup.string()
     .required('Vous devez renseigner ce champ')
@@ -32,7 +35,7 @@ const onSubmit = async (formValues: Record<string, any>) => {
     await userStore.createUser(formValues as LoginForm).then(() => {
       errorMsg.value = '';
       loading.value = false;
-      router.push('/login');
+      router.push({ path: '/login', state: { accountCreated: true } });
     });
   } catch (e) {
     errorMsg.value = e as string;

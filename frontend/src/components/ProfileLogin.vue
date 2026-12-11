@@ -11,6 +11,8 @@ import FormInput from '@/components/forms/FormInput.vue';
 const router = useRouter();
 const userStore = useUser();
 const errorMsg = ref('');
+// vrai quand on arrive depuis la page d'inscription
+const accountCreated = ref(Boolean(history.state?.accountCreated));
 
 const schema = Yup.object().shape({
   email: Yup.string().email('Format email incorrect').required('Vous devez renseigner ce champ'),
@@ -40,6 +42,12 @@ const onSubmit = async (formValues: Record<string, any>) => {
       >
         Connectez-vous
       </h1>
+      <p v-if="accountCreated" role="status">
+        <span class="flex items-center text-sm font-medium text-gray-900 dark:text-white me-3">
+          <span class="inline w-3 h-3 me-3 bg-green-500 rounded-full"></span>
+          Votre compte a bien été créé</span
+        >
+      </p>
       <p v-if="errorMsg">
         <span class="flex items-center text-sm font-medium text-gray-900 dark:text-white me-3">
           <span class="inline w-3 h-3 me-3 bg-red-500 rounded-full"></span>
@@ -52,13 +60,6 @@ const onSubmit = async (formValues: Record<string, any>) => {
         </div>
         <div>
           <FormInput name="password" type="password" label="Mot de passe" />
-        </div>
-        <div class="flex items-center justify-between">
-          <div class="text-sm">
-            <a href="#" class="font-medium text-primary-600 hover:underline dark:text-primary-500"
-              >Mot de passe oublier ?</a
-            >
-          </div>
         </div>
         <button
           type="submit"
