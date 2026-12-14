@@ -52,6 +52,17 @@ jobs:
         browser: [chrome, firefox, edge]
     steps:
       - uses: actions/checkout@v4
+      - name: Debug preview
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 5173 > preview.log 2>&1 &
+          sleep 10
+          echo "---- LOG PREVIEW ----"
+          cat preview.log
+          echo "---- CURL ----"
+          curl -sv http://127.0.0.1:5173 | head -20
       - uses: cypress-io/github-action@v6
         with:
           working-directory: frontend
