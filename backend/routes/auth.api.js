@@ -30,7 +30,8 @@ router.post('/', async (req, res) => {
     }
   } else {
     console.error('LOGIN: Utilisateur non trouvé');
-    res.status(400).json('Utilisateur non trouvé');
+    // même message que pour un mauvais mot de passe : ne révèle pas si l'email existe
+    res.status(400).json('Mauvais email ou mot de passe!');
   }
 });
 
