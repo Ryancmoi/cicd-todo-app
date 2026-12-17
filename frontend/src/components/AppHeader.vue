@@ -107,7 +107,7 @@ const imgUrlProfile = new URL('../assets/funny-smile.png', import.meta.url).href
                 <MenuItem v-slot="{ active }">
                   <a
                     href="#"
-                    @click="emit('logout')"
+                    @click.prevent="emit('logout')"
                     :class="[active ? 'bg-gray-100' : '', 'flex px-4 py-2 text-sm text-gray-700']"
                   >
                     <ArrowRightStartOnRectangleIcon class="h-5 w-5" />
