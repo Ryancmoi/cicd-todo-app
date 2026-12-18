@@ -46,6 +46,11 @@ jobs:
   # ---------- cypress ----------
   e2e:
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
     strategy:
       fail-fast: false
       matrix:
@@ -53,7 +58,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build et démarrage du serveur
+      - name: Démarrage du backend
+        working-directory: backend
+        run: |
+          npm ci
+          mkdir -p env/keys
+          openssl genrsa -out env/keys/jwtRS256.key 2048
+          openssl rsa -in env/keys/jwtRS256.key -pubout -out env/keys/jwtRS256.key.pub
+          nohup node index.js > backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -s http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
+          cat backend.log
+
+      - name: Build et démarrage du frontend
         working-directory: frontend
         run: |
           npm ci
