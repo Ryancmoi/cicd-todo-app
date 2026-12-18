@@ -67,7 +67,6 @@ jobs:
           openssl rsa -in env/keys/jwtRS256.key -pubout -out env/keys/jwtRS256.key.pub
           nohup node index.js > backend.log 2>&1 &
           for i in $(seq 1 30); do curl -s http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
-          cat backend.log
 
       - name: Build et démarrage du frontend
         working-directory: frontend
@@ -78,11 +77,21 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5173 > /dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:5173 > /dev/null
 
-      - uses: cypress-io/github-action@v6
+      - name: Installation de Cypress
+        uses: cypress-io/github-action@v6
         with:
           working-directory: frontend
-          browser: ${{ matrix.browser }}
-          config: baseUrl=http://127.0.0.1:5173
+          runTests: false
+
+      - name: Tests Cypress (un fichier à la fois)
+        working-directory: frontend
+        run: |
+          status=0
+          for spec in cypress/e2e/*.cy.ts; do
+            echo "=== $spec ==="
+            npx cypress run --browser ${{ matrix.browser }} --config baseUrl=http://127.0.0.1:5173 --spec "$spec" || status=1
+          done
+          exit $statuss
 
   # ---------- déploiement sur le serveur ----------
   deploy:
