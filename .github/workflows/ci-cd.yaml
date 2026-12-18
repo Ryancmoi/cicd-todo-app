@@ -11,6 +11,7 @@ jobs:
   # ---------- backend ----------
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -91,7 +92,7 @@ jobs:
             echo "=== $spec ==="
             npx cypress run --browser ${{ matrix.browser }} --config baseUrl=http://127.0.0.1:5173 --spec "$spec" || status=1
           done
-          exit $statuss
+          exit $status
 
   # ---------- déploiement sur le serveur ----------
   deploy:
