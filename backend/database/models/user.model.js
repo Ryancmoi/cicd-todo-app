@@ -10,10 +10,10 @@ const userSchema = mongoose.Schema({
         type: String,
         required: true,
     },
-    name: String,
-    address: String,
-    zip: Number,
-    location: String
+    name: { type: String, maxlength: 200 },
+    address: { type: String, maxlength: 200 },
+    zip: { type: Number, min: 1000, max: 9999 },
+    location: { type: String, maxlength: 200 }
 });
 
 const UserModel = mongoose.model('user', userSchema);

@@ -14,8 +14,12 @@ const successMsg = ref('');
 const errorMsg = ref('');
 
 const schema = Yup.object().shape({
-  name: Yup.string().required('Vous devez renseigner ce champ'),
-  zip: Yup.string().matches(/^\d*$/, 'Le NPA ne doit contenir que des chiffres')
+  name: Yup.string()
+    .required('Vous devez renseigner ce champ')
+    .max(200, 'Maximum 200 caractères'),
+  address: Yup.string().max(200, 'Maximum 200 caractères'),
+  zip: Yup.string().matches(/^(\d{4})?$/, 'Le NPA doit contenir exactement 4 chiffres'),
+  location: Yup.string().max(200, 'Maximum 200 caractères')
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
