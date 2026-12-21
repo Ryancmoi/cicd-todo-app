@@ -53,7 +53,7 @@ const location = computed(() => currentUser?.location);
       <h1
         class="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl dark:text-white"
       >
-        Mon Profile
+        Mon Profil
       </h1>
       <p class="text-left mt-2 text-lg text-gray-400">{{ currentUser?.email }}</p>
       <Form
