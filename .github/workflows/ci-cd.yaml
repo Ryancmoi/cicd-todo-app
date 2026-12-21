@@ -7,19 +7,28 @@ on:
   pull_request:
     branches: [main]
 
+# sur une pull request, annule le run précédent si un nouveau commit arrive
+# (jamais sur main, pour ne pas couper un déploiement en cours)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "22"
+
 jobs:
   # ---------- backend ----------
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
@@ -30,84 +39,138 @@ jobs:
   # ---------- frontend ----------
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
+    env:
+      # le binaire Cypress n'est pas utile pour le lint et le build
+      CYPRESS_INSTALL_BINARY: 0
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
-      - run: npm run lint
+      - run: npm run lint:ci
+      - run: npm run build
 
   # ---------- cypress ----------
   e2e:
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mongo:7
-        ports:
-          - 27017:27017
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         browser: [chrome, firefox, edge]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
 
-      - name: Démarrage du backend
+      - name: Installation du backend
         working-directory: backend
-        run: |
-          npm ci
-          mkdir -p env/keys
-          openssl genrsa -out env/keys/jwtRS256.key 2048
-          openssl rsa -in env/keys/jwtRS256.key -pubout -out env/keys/jwtRS256.key.pub
-          nohup node index.js > backend.log 2>&1 &
-          for i in $(seq 1 30); do curl -s http://127.0.0.1:3000/ > /dev/null && break; sleep 1; done
+        run: npm ci
 
-      - name: Build et démarrage du frontend
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
-          nohup npm run preview -- --host 127.0.0.1 --port 5173 > preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5173 > /dev/null && break; sleep 2; done
-          curl -sf http://127.0.0.1:5173 > /dev/null
-
-      - name: Installation de Cypress
-        uses: cypress-io/github-action@v6
+      # installe les dépendances du frontend + le binaire Cypress (avec cache)
+      # AVANT de lancer les serveurs, pour ne pas supprimer node_modules sous leurs pieds
+      - name: Installation du frontend et de Cypress
+        uses: cypress-io/github-action@v7
         with:
           working-directory: frontend
           runTests: false
 
-      - name: Tests Cypress (un fichier à la fois)
+      - name: Démarrage du backend
+        working-directory: backend
+        run: |
+          openssl genrsa -out env/keys/jwtRS256.key 2048
+          openssl rsa -in env/keys/jwtRS256.key -pubout -out env/keys/jwtRS256.key.pub
+          nohup node index.js > backend.log 2>&1 &
+          # attend que la base MongoDB en mémoire soit connectée
+          for i in $(seq 1 60); do grep -q "Connected" backend.log && break; sleep 1; done
+          if ! grep -q "Connected" backend.log; then
+            echo "::error::Le backend n'a pas démarré"
+            cat backend.log
+            exit 1
+          fi
+          cat backend.log
+
+      - name: Build et démarrage du frontend
         working-directory: frontend
         run: |
-          status=0
-          for spec in cypress/e2e/*.cy.ts; do
-            echo "=== $spec ==="
-            npx cypress run --browser ${{ matrix.browser }} --config baseUrl=http://127.0.0.1:5173 --spec "$spec" || status=1
-          done
-          exit $status
+          npm run build
+          nohup npm run preview -- --host 127.0.0.1 --port 5173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5173 > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:5173 > /dev/null
+
+      - name: Tests Cypress (${{ matrix.browser }})
+        working-directory: frontend
+        run: npx cypress run --browser ${{ matrix.browser }} --config baseUrl=http://127.0.0.1:5173
+
+      - name: Logs des serveurs
+        if: failure()
+        run: |
+          echo "===== backend.log ====="
+          cat backend/backend.log || true
+          echo "===== preview.log ====="
+          cat frontend/preview.log || true
+
+      - name: Captures d'écran Cypress
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cypress-screenshots-${{ matrix.browser }}
+          path: frontend/cypress/screenshots
+          if-no-files-found: ignore
 
   # ---------- déploiement sur le serveur ----------
   deploy:
     needs: [backend, frontend, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
     environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
       APP_PATH: ${{ secrets.APP_PATH }}
     steps:
-      - uses: actions/checkout@v4
+      # le déploiement n'est lancé que si tous les secrets nécessaires existent
+      - name: Vérification des secrets
+        id: config
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          VPN_HOST: ${{ secrets.VPN_HOST }}
+          VPN_USERNAME: ${{ secrets.VPN_USERNAME }}
+          VPN_PASSWORD: ${{ secrets.VPN_PASSWORD }}
+        run: |
+          missing=""
+          for name in SSH_HOST SSH_USER SSH_KEY APP_PATH VPN_HOST VPN_USERNAME VPN_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning title=Déploiement ignoré::Secrets manquants :$missing (Settings > Secrets and variables > Actions)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.ready == 'true'
 
       - name: Connexion VPN
+        if: steps.config.outputs.ready == 'true'
         uses: ./.github/actions/fortinet-vpn
         with:
           host: ${{ secrets.VPN_HOST }}
@@ -115,34 +178,50 @@ jobs:
           password: ${{ secrets.VPN_PASSWORD }}
           ping_host: ${{ secrets.SSH_HOST }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.ready == 'true'
         with:
-          node-version: "20"
+          node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
       - name: Build frontend
+        if: steps.config.outputs.ready == 'true'
         working-directory: frontend
+        env:
+          CYPRESS_INSTALL_BINARY: 0
         run: |
           npm ci
           npm run build
 
       - name: Config SSH
+        if: steps.config.outputs.ready == 'true'
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          echo "RSYNC_RSH=ssh -i $HOME/.ssh/deploy_key" >> "$GITHUB_ENV"
 
       - name: Envoi frontend
-        run: rsync -az --delete frontend/dist/ $SSH_USER@$SSH_HOST:$APP_PATH/frontend/
+        if: steps.config.outputs.ready == 'true'
+        run: rsync -az --delete frontend/dist/ "$SSH_USER@$SSH_HOST:$APP_PATH/frontend/"
 
       - name: Envoi backend
+        if: steps.config.outputs.ready == 'true'
         run: |
           rsync -az --delete \
             --exclude node_modules --exclude env \
-            backend/ $SSH_USER@$SSH_HOST:$APP_PATH/backend/
+            backend/ "$SSH_USER@$SSH_HOST:$APP_PATH/backend/"
 
       - name: Redémarrage backend
+        if: steps.config.outputs.ready == 'true'
         run: |
-          ssh $SSH_USER@$SSH_HOST "cd $APP_PATH/backend && npm ci --omit=dev && pm2 startOrReload ecosystem.config.js --update-env"
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "cd $APP_PATH/backend && npm ci --omit=dev && pm2 startOrReload ecosystem.config.js --update-env"
+
+      - name: Déconnexion VPN
+        if: always() && steps.config.outputs.ready == 'true'
+        run: sudo pkill openconnect || true

@@ -54,9 +54,9 @@ export const useUser = defineStore('user', {
     async deleteUser() {
       await deleteUser().then(() => {
         document.cookie = 'token=; Max-Age=0';
-        router.push({ path: '/login' });
         this.currentUser = null;
         this.loaded = false;
+        router.push({ path: '/login' });
       });
     },
     async updateCurrentUser(userForm: User) {
