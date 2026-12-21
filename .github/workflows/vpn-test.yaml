@@ -1,0 +1,12 @@
+name: Test VPN
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: IP et pays du runner
+        run: curl -s https://ipinfo.io
+      - name: curl vers la passerelle
+        env:
+          VPN_HOST: ${{ secrets.VPN_HOST }}
+        run: curl -sv --max-time 20 "https://$VPN_HOST/" -o /dev/null 2>&1 | tail -25
