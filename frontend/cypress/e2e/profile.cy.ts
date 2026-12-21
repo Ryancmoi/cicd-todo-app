@@ -13,7 +13,8 @@ describe('Gestion du profil', () => {
   };
 
   const remplir = (champ: string, valeur: string) => {
-    cy.get(`input[name="${champ}"]`).clear().type(valeur);
+    cy.get(`input[name="${champ}"]`).clear();
+    cy.get(`input[name="${champ}"]`).type(valeur);
   };
 
   beforeEach(() => {
