@@ -24,7 +24,7 @@ describe('Gestion du profil', () => {
   });
 
   it("affiche les informations de l'utilisateur", () => {
-    cy.contains('h1', 'Mon Profile').should('be.visible');
+    cy.contains('h1', 'Mon Profil').should('be.visible');
     cy.contains(email).should('be.visible');
     cy.get('input[name="name"]').should('have.value', 'Alice Test');
   });

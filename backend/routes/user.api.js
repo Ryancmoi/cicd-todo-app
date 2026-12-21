@@ -44,8 +44,8 @@ router.delete("/delete", async (req, res) => {
       try {
         await TodoModel.deleteMany(query);
         await UserModel.findOneAndDelete(query);
-        res.status(200).json(null);
         res.clearCookie('token');
+        res.status(200).json(null);
       } catch (err) {
         console.error("DELETE USER: ", err);
         res.status(400).json("Erreur lors de la suppression de l'utilisateur");
@@ -71,7 +71,8 @@ router.patch("/edit", async (req, res) => {
           updates, 
           { 
             select: { "_id": 0, "password": 0, '__v': 0 },
-            new: true 
+            new: true,
+            runValidators: true
           }
         );
         res.status(200).json(result);

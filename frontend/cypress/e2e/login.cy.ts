@@ -62,7 +62,7 @@ describe('Connexion', () => {
 
     //Act
     cy.get('.profile-menu button').click();
-    cy.contains('a', 'Déconnection').click();
+    cy.contains('a', 'Déconnexion').click();
 
     //Assert
     cy.getCookie('token').should('not.exist');
@@ -76,7 +76,7 @@ describe('Connexion', () => {
     cy.wait('@login').its('response.statusCode').should('eq', 200);
     cy.location('pathname').should('eq', '/');
     cy.get('.profile-menu button').click();
-    cy.contains('a', 'Déconnection').click();
+    cy.contains('a', 'Déconnexion').click();
     cy.location('pathname').should('eq', '/login');
     cy.getCookie('token').should('not.exist');
 

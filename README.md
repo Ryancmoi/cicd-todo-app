@@ -56,8 +56,8 @@
 | 2   | Création de compte     | Pas de confirmation lors de la création du compte                                | Mineure  | Moyenne x|
 | 3   | Création de compte     | Validation du format d'email incorrecte (`123@123` accepté)                      | Majeure  | Haute x  |
 | 4   | Login                  | Lien Mot de passe oublié non fonctionnel                                         | Majeure  | Haute x  |
-| 5   | Modification du profil | Pas de feedback au clic sur Modifier                                             | Mineure  | Moyenne  |
-| 6   | Modification du profil | Aucun validator dans les champs du profil                                        | Mineure  | Basse    |
-| 7   | Logout                 | Pas de redirection vers la page de login                                         | Majeure  | Haute    |
-| 8   | Logout                 | Disparition de la photo de profil                                                | Mineure  | Basse    |
-| 9   | Général                | Fautes d'orthographe                                                             | Mineure  | Basse    |
+| 5   | Modification du profil | Pas de feedback au clic sur Modifier                                             | Mineure  | Moyenne x|
+| 6   | Modification du profil | Aucun validator dans les champs du profil                                        | Mineure  | Basse x  |
+| 7   | Logout                 | Pas de redirection vers la page de login                                         | Majeure  | Haute x  |
+| 8   | Logout                 | Disparition de la photo de profil (comportement normal, pas un bug)              | Mineure  | Basse x  |
+| 9   | Général                | Fautes d'orthographe                                                             | Mineure  | Basse x  |
