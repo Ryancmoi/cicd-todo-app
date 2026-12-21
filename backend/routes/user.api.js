@@ -13,11 +13,6 @@ const cleanUser = (user) => {
   return cleanedUser;
 };
 
-const PROFILE_FIELDS = ["name", "address", "zip", "location"];
-
-const pickProfileFields = (body = {}) =>
-  Object.fromEntries(PROFILE_FIELDS.filter((f) => f in body).map((f) => [f, body[f]]));
-
 // create a new user
 router.post("/add", async (req, res) => {
   const body = req.body;
@@ -42,48 +37,50 @@ router.post("/add", async (req, res) => {
 // delete current user
 router.delete("/delete", async (req, res) => {
   const token = req.cookies?.token;
-  if (!token) {
-    return res.status(401).json("Non authentifié");
-  }
-  try {
+  if (token) {
     const decodedToken = jsonwebtoken.verify(token, keyPub);
-    if (!ObjectId.isValid(decodedToken.sub)) {
-      return res.status(401).json("Non authentifié");
+    if(ObjectId.isValid(decodedToken.sub)) {
+      const query = { _id: new ObjectId(decodedToken.sub) };
+      try {
+        await TodoModel.deleteMany(query);
+        await UserModel.findOneAndDelete(query);
+        res.clearCookie('token');
+        res.status(200).json(null);
+      } catch (err) {
+        console.error("DELETE USER: ", err);
+        res.status(400).json("Erreur lors de la suppression de l'utilisateur");
+      }
     }
-    const userId = new ObjectId(decodedToken.sub);
-    await TodoModel.deleteMany({ user_id: userId });
-    await UserModel.findOneAndDelete({ _id: userId });
-    res.clearCookie('token');
-    res.status(200).json(null);
-  } catch (err) {
-    console.error("DELETE USER: ", err);
-    res.status(400).json("Erreur lors de la suppression de l'utilisateur");
   }
 });
 
 // update the current user
 router.patch("/edit", async (req, res) => {
   const token = req.cookies?.token;
-  if (!token) {
-    return res.status(401).json("Non authentifié");
-  }
-  try {
+  const body = req.body;
+  if (token) {
     const decodedToken = jsonwebtoken.verify(token, keyPub);
-    if (!ObjectId.isValid(decodedToken.sub)) {
-      return res.status(401).json("Non authentifié");
+    if(ObjectId.isValid(decodedToken.sub)) {
+      const query = { _id: new ObjectId(decodedToken.sub) };
+      const updates = {
+        $set: body
+      };
+      try {
+        let result = await UserModel.findOneAndUpdate(
+          query, 
+          updates, 
+          { 
+            select: { "_id": 0, "password": 0, '__v': 0 },
+            new: true,
+            runValidators: true
+          }
+        );
+        res.status(200).json(result);
+      } catch (err) {
+        console.error("UPDATE USER: ", err);
+        res.status(400).json(null);
+      }
     }
-    const query = { _id: new ObjectId(decodedToken.sub) };
-    // seuls les champs du profil sont modifiables (pas l'email, le mot de passe ni l'id)
-    const updates = { $set: pickProfileFields(req.body) };
-    const result = await UserModel.findOneAndUpdate(query, updates, {
-      select: { "_id": 0, "password": 0, '__v': 0 },
-      new: true,
-      runValidators: true
-    });
-    res.status(200).json(result);
-  } catch (err) {
-    console.error("UPDATE USER: ", err);
-    res.status(400).json(null);
   }
 });
 

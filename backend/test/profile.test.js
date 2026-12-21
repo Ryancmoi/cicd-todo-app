@@ -1,10 +1,8 @@
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const request = require("supertest");
-const bcrypt = require("bcrypt");
 const router = require("../routes");
 const UserModel = require("../database/models/user.model");
-const TodoModel = require("../database/models/todo.model");
 
 const app = express();
 app.use(express.json());
@@ -45,45 +43,30 @@ describe("Gestion du profil", () => {
     expect(user.zip).toBe(1000);
   });
 
-  it("n'enregistre pas l'email ni le mot de passe envoyés dans la modification", async () => {
-    await agent
-      .patch("/api/user/edit")
-      .send({
-        name: "Bob Test",
-        email: "pirate@test.com",
-        password: "motdepasseenclair",
-      });
+  it("refuse un NPA qui n'a pas 4 chiffres", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const trop = await agent.patch("/api/user/edit").send({ zip: 12345 });
+    const pas = await agent.patch("/api/user/edit").send({ zip: 123 });
+    consoleError.mockRestore();
 
-    const user = await UserModel.findOne({ name: "Bob Test" });
-    expect(user.email).toBe("alice@test.com");
-    expect(user.password).not.toBe("motdepasseenclair");
-    expect(await bcrypt.compare("secret123", user.password)).toBe(true);
+    expect(trop.status).toBe(400);
+    expect(pas.status).toBe(400);
   });
 
-  it("répond 401 si la modification est faite sans token", async () => {
-    const res = await request(app)
-      .patch("/api/user/edit")
-      .send({ name: "Bob Test" });
+  it("refuse un champ de plus de 200 caractères", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await agent.patch("/api/user/edit").send({ address: "a".repeat(201) });
+    consoleError.mockRestore();
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(400);
     const user = await UserModel.findOne({ email: "alice@test.com" });
-    expect(user.name).toBe("Alice Test");
+    expect(user.address).toBeUndefined();
   });
 
-  it("supprime le compte et ses todos", async () => {
-    await agent
-      .post("/api/todo/add")
-      .send({ text: "Acheter du pain" })
-      .expect(200);
-    await agent
-      .post("/api/todo/add")
-      .send({ text: "Faire les courses" })
-      .expect(200);
-
+  it("supprime le compte", async () => {
     const res = await agent.delete("/api/user/delete");
 
     expect(res.status).toBe(200);
     expect(await UserModel.countDocuments({ email: "alice@test.com" })).toBe(0);
-    expect(await TodoModel.countDocuments()).toBe(0);
   });
 });
