@@ -68,7 +68,7 @@ const onSubmit = async (formValues: Record<string, any>) => {
           Connecter
         </button>
         <p class="text-sm font-light text-gray-500 dark:text-gray-400">
-          Avez-vous délà un compte?
+          Avez-vous déjà un compte?
           <a
             href="/register"
             class="font-medium text-primary-600 hover:underline dark:text-primary-500"
