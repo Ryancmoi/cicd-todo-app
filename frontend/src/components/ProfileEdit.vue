@@ -3,7 +3,6 @@ import * as Yup from 'yup';
 import { Form } from 'vee-validate';
 import { computed, ref } from 'vue';
 
-import router from '@/router';
 import type { User } from '@/shared/interfaces';
 import { useUser } from '@/shared/stores';
 import FormInput from '@/components/forms/FormInput.vue';
@@ -11,29 +10,39 @@ import FormInput from '@/components/forms/FormInput.vue';
 const userStore = useUser();
 const { currentUser } = userStore;
 const loading = ref(false);
+const successMsg = ref('');
+const errorMsg = ref('');
 
 const schema = Yup.object().shape({
-  name: Yup.string().required('Vous devez renseigner ce champ')
+  name: Yup.string().required('Vous devez renseigner ce champ'),
+  zip: Yup.string()
+    .nullable()
+    .matches(/^\d{4}$/, {
+      message: 'Le NPA doit contenir 4 chiffres',
+      excludeEmptyString: true
+    })
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const onSubmit = async (formData: Record<string, any>) => {
+  successMsg.value = '';
+  errorMsg.value = '';
   try {
     loading.value = true;
-    await userStore.updateCurrentUser(formData as User).then(() => {
-      loading.value = false;
-    });
+    await userStore.updateCurrentUser(formData as User);
+    successMsg.value = 'Votre profil a été modifié avec succès';
   } catch (e) {
     console.log(e);
+    errorMsg.value = 'Erreur lors de la modification du profil';
+  } finally {
     loading.value = false;
   }
 };
 
+// le store redirige déjà vers /login après la suppression
 const onDelete = async () => {
   try {
-    await userStore.deleteUser().then(() => {
-      router.push('/register');
-    });
+    await userStore.deleteUser();
   } catch (e) {
     console.log(e);
   }
@@ -56,6 +65,18 @@ const location = computed(() => currentUser?.location);
         Mon Profil
       </h1>
       <p class="text-left mt-2 text-lg text-gray-400">{{ currentUser?.email }}</p>
+      <p v-if="successMsg" role="status">
+        <span class="flex items-center text-sm font-medium text-gray-900 dark:text-white me-3">
+          <span class="inline w-3 h-3 me-3 bg-green-500 rounded-full"></span>
+          {{ successMsg }}</span
+        >
+      </p>
+      <p v-if="errorMsg" role="alert">
+        <span class="flex items-center text-sm font-medium text-gray-900 dark:text-white me-3">
+          <span class="inline w-3 h-3 me-3 bg-red-500 rounded-full"></span>
+          {{ errorMsg }}</span
+        >
+      </p>
       <Form
         @submit="onSubmit"
         :validation-schema="schema"
@@ -83,7 +104,7 @@ const location = computed(() => currentUser?.location);
           <div class="or"><span>ou</span></div>
           <p class="text-center text-sm text-gray-500">
             <a
-              @click="onDelete"
+              @click.prevent="onDelete"
               href="#"
               class="font-semibold leading-6 text-rose-500 hover:text-rose-400"
               >Supprimer votre compte</a

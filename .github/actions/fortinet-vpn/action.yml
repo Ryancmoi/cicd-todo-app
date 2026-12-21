@@ -3,22 +3,30 @@ description: "Connect GitHub runner to Fortinet VPN"
 
 inputs:
   host:
+    description: "Adresse de la passerelle VPN Fortinet"
     required: true
-    type: string
   port:
+    description: "Port de la passerelle VPN"
     required: false
     default: "443"
-    type: string
   username:
+    description: "Nom d'utilisateur VPN"
     required: true
-    type: string
   password:
+    description: "Mot de passe VPN"
     required: true
-    type: string
   ping_host:
+    description: "Machine à joindre à travers le VPN pour vérifier la connexion"
     required: false
     default: "8.8.8.8"
-    type: string
+  check_port:
+    description: "Port TCP testé si le ping (ICMP) est bloqué"
+    required: false
+    default: "22"
+  servercert:
+    description: "Empreinte du certificat de la passerelle (pin-sha256:...), si celui-ci n'est pas reconnu"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -27,25 +35,56 @@ runs:
       shell: bash
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y openconnect
+        sudo apt-get install -y -qq openconnect
 
     - name: Connect Fortinet VPN
       shell: bash
+      env:
+        VPN_HOST: ${{ inputs.host }}
+        VPN_PORT: ${{ inputs.port }}
+        VPN_USERNAME: ${{ inputs.username }}
+        VPN_PASSWORD: ${{ inputs.password }}
+        VPN_SERVERCERT: ${{ inputs.servercert }}
       run: |
-        echo "${{ inputs.password }}" \
-        | sudo openconnect \
-            --protocol=fortinet \
-            --user="${{ inputs.username }}" \
-            ${{ inputs.host }}:${{ inputs.port }} \
-            --passwd-on-stdin \
-            --background \
-            --no-dtls \
-            --quiet
-        sleep 7
+        extra=()
+        if [ -n "$VPN_SERVERCERT" ]; then extra+=(--servercert "$VPN_SERVERCERT"); fi
+        printf '%s\n' "$VPN_PASSWORD" | sudo openconnect \
+          --protocol=fortinet \
+          --user="$VPN_USERNAME" \
+          --passwd-on-stdin \
+          --non-inter \
+          --background \
+          --no-dtls \
+          "${extra[@]}" \
+          "$VPN_HOST:$VPN_PORT"
+        # attend que l'interface du tunnel soit montée
+        for i in $(seq 1 30); do
+          ip -o link show | grep -q -E 'tun[0-9]+' && break
+          sleep 1
+        done
+        if ! ip -o link show | grep -q -E 'tun[0-9]+'; then
+          echo "::error::Le tunnel VPN ne s'est pas monté"
+          exit 1
+        fi
         echo "VPN Started"
 
-    - name: Verify VPN Ping
+    - name: Verify VPN connectivity
       shell: bash
+      env:
+        CHECK_HOST: ${{ inputs.ping_host }}
+        CHECK_PORT: ${{ inputs.check_port }}
       run: |
-        echo "Testing VPN connectivity..."
-        ping -c4 ${{ inputs.ping_host }}
+        echo "Testing VPN connectivity to $CHECK_HOST..."
+        if ping -c 3 -W 2 "$CHECK_HOST"; then
+          exit 0
+        fi
+        echo "Ping bloqué, test du port TCP $CHECK_PORT..."
+        for i in $(seq 1 10); do
+          if timeout 3 bash -c "</dev/tcp/$CHECK_HOST/$CHECK_PORT" 2>/dev/null; then
+            echo "Port $CHECK_PORT joignable"
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "::error::$CHECK_HOST n'est pas joignable à travers le VPN"
+        exit 1

@@ -13,7 +13,10 @@ const cleanUser = (user) => {
 
 // login user
 router.post('/', async (req, res) => {
-  const body = req.body;
+  const body = req.body || {};
+  if (typeof body.email !== 'string' || typeof body.password !== 'string') {
+    return res.status(400).json('Mauvais email ou mot de passe!');
+  }
   const user = await UserModel.findOne({ email: body.email }).exec();
   if (user) {
     if (bcrypt.compareSync(body.password, user.password)) {
